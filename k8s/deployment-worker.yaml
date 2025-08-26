@@ -18,7 +18,7 @@ spec:
       serviceAccountName: worker-ksa
       containers:
         - name: worker
-          image: REGION-docker.pkg.dev/PROJECT_ID/REPO/worker:latest
+          image: ${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/publisher:latest
           imagePullPolicy: Always
           env:
             - name: PROJECT_ID

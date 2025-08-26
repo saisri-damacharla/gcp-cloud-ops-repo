@@ -1,39 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT_ID="${PROJECT_ID:-YOUR_PROJECT_ID}"
-REGION="${REGION:-us-central1}"
-REPO="${REPO:-ops-images}"
-
-gcloud auth configure-docker ${REGION}-docker.pkg.dev -q
-
-docker build -t ${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/publisher:latest ./app/publisher
-docker push ${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/publisher:latest
-
-docker build -t ${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/worker:latest ./app/worker
-docker push ${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/worker:latest
-
-# Kubeconfig
+# Get outputs from Terraform
+PROJECT_ID=$(terraform -chdir=terraform/infra output -raw project_id)
+REGION=$(terraform -chdir=terraform/infra output -raw region)
+REPO="ops-images"
 CLUSTER_NAME=$(terraform -chdir=terraform/infra output -raw cluster_name)
-REGION_OUT=$(terraform -chdir=terraform/infra output -raw region)
-PROJECT_OUT=$(terraform -chdir=terraform/infra output -raw project_id)
 
-gcloud container clusters get-credentials "$CLUSTER_NAME" --region "$REGION_OUT" --project "$PROJECT_OUT"
+# Build and push using Cloud Build
+gcloud builds submit --config=cloudbuild/cloudbuild.yaml \
+  --substitutions=_REGION=${REGION},_REPO=${REPO},_PROJECT_ID=${PROJECT_ID}
 
-# Render K8s manifests with your values
-for f in k8s/*.yaml; do
-  sed -i "s/PROJECT_ID/${PROJECT_OUT}/g" "$f"
-  sed -i "s/REGION/${REGION}/g" "$f"
-  sed -i "s/REPO/${REPO}/g" "$f"
-done
+# Add this after gcloud builds submit
+export PROJECT_ID REGION REPO
+envsubst < k8s/deployment-publisher.yaml > k8s/deployment-publisher-resolved.yaml
+envsubst < k8s/deployment-worker.yaml > k8s/deployment-worker-resolved.yaml
 
+# Get cluster credentials
+gcloud container clusters get-credentials "$CLUSTER_NAME" --region "$REGION" --project "$PROJECT_ID"
+
+# Deploy Kubernetes manifests
 kubectl apply -f k8s/namespace.yaml
 kubectl apply -f k8s/service-accounts.yaml
 kubectl apply -f k8s/rbac.yaml
-kubectl apply -f k8s/deployment-publisher.yaml
+kubectl apply -f k8s/deployment-publisher-resolved.yaml
 kubectl apply -f k8s/service-publisher.yaml
 kubectl apply -f k8s/hpa-publisher.yaml
-kubectl apply -f k8s/deployment-worker.yaml
+kubectl apply -f k8s/deployment-worker-resolved.yaml
 
-echo "Deployment initiated. Check service external IP:"
-echo "kubectl get svc -n ops-demo"
+echo "Deployment complete!"
+echo "Get service IP with: kubectl get svc -n ops-demo"

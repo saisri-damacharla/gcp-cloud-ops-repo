@@ -1,11 +1,12 @@
 resource "google_secret_manager_secret" "api_key" {
-  secret_id = var.secret_name
+  secret_id = "api-key"
+
   replication {
-    automatic = true
+    auto {}
   }
 }
 
-resource "google_secret_manager_secret_version" "api_key_v1" {
+resource "google_secret_manager_secret_version" "api_key_version" {
   secret      = google_secret_manager_secret.api_key.id
-  secret_data = var.secret_value
+  secret_data = "demo-key"
 }

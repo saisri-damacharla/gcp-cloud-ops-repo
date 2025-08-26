@@ -18,7 +18,7 @@ spec:
       serviceAccountName: publisher-ksa
       containers:
         - name: publisher
-          image: REGION-docker.pkg.dev/PROJECT_ID/REPO/publisher:latest
+          image: ${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/publisher:latest
           imagePullPolicy: Always
           env:
             - name: PROJECT_ID

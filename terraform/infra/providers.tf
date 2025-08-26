@@ -18,3 +18,10 @@ provider "google" {
 }
 
 # The Kubernetes provider will be configured after cluster is created (data sources).
+provider "kubernetes" {
+  host                   = "https://${google_container_cluster.gke.endpoint}"
+  cluster_ca_certificate = base64decode(google_container_cluster.gke.master_auth[0].cluster_ca_certificate)
+  token                  = data.google_client_config.current.access_token
+}
+
+data "google_client_config" "current" {}

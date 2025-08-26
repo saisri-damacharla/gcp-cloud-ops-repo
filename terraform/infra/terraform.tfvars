@@ -1,0 +1,5 @@
+project_id         = "cloud-ops-468916"
+region             = "us-south1"
+notification_email = "saidnew1798@gmail.com"
+state_bucket       = "gcp-cloudops-tfstate-bucket"
+artifact_repo      = "ops-images"
